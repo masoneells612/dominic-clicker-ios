@@ -6,7 +6,7 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
@@ -15,10 +15,15 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Initialize Capacitor & Add iOS
+      - name: Prepare Web Folder & Capacitor iOS
         run: |
+          mkdir -p www
+          if [ ! -f www/index.html ] && [ -f index.html ]; then cp index.html www/index.html; fi
+          if [ ! -f www/index.html ] && [ -f dominic_clicker.html ]; then cp dominic_clicker.html www/index.html; fi
+          if [ ! -f www/index.html ]; then echo "ERROR: www/index.html missing! Upload your HTML file as www/index.html" && exit 1; fi
+
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/ios
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
           npx cap init "Dominic Clicker" "com.dominic.clicker" --web-dir=www
           npx cap add ios
           npx cap sync ios
@@ -26,12 +31,22 @@ jobs:
       - name: Build Unsigned IPA
         run: |
           cd ios/App
-          xcodebuild -project App.xcodeproj \
-            -scheme App \
-            -configuration Release \
-            -sdk iphoneos \
-            -archivePath $PWD/build/App.xcarchive \
-            archive CODE_SIGNING_ALLOWED=NO
+          if [ -f "Podfile" ]; then pod install; fi
+          if [ -d "App.xcworkspace" ]; then
+            xcodebuild -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -archivePath $PWD/build/App.xcarchive \
+              archive CODE_SIGNING_ALLOWED=NO
+          else
+            xcodebuild -project App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -archivePath $PWD/build/App.xcarchive \
+              archive CODE_SIGNING_ALLOWED=NO
+          fi
 
           mkdir -p Payload
           cp -r $PWD/build/App.xcarchive/Products/Applications/App.app Payload/
