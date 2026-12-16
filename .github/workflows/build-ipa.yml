@@ -1,0 +1,44 @@
+name: Build Dominic Clicker IPA
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Initialize Capacitor & Add iOS
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/ios
+          npx cap init "Dominic Clicker" "com.dominic.clicker" --web-dir=www
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Build Unsigned IPA
+        run: |
+          cd ios/App
+          xcodebuild -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath $PWD/build/App.xcarchive \
+            archive CODE_SIGNING_ALLOWED=NO
+
+          mkdir -p Payload
+          cp -r $PWD/build/App.xcarchive/Products/Applications/App.app Payload/
+          zip -r DominicClicker.ipa Payload
+
+      - name: Upload DominicClicker.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: DominicClicker-IPA
+          path: ios/App/DominicClicker.ipa
